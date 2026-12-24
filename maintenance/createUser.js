@@ -1,24 +1,21 @@
 #!/usr/bin/env node
-const argv = require('yargs')
-  .usage('Usage: node $0 -user [name] -password [password]')
-  .demandOption(['user', 'password'])
-  .argv;
-var sqlite3 = require('sqlite3').verbose();
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { openUserDb } from '../includes/db.js';
 
-let db = new sqlite3.Database('./db/db.sqlite3', function(err) {
-  if(err) {
-    console.log("Unable to open database. Please check file permissions.");
-    console.error(err);
-    process.exit(1);
-  }
+const { values: { user, password } } = parseArgs({
+  options: { user: { type: 'string' }, password: { type: 'string' } },
 });
 
-var dbFunctions = require('../includes/db.js')(db);
+if (!user || !password) {
+  console.error('Usage: node maintenance/createUser.js --user [name] --password [password]');
+  process.exit(1);
+}
 
-dbFunctions.createUser(null, argv.user, argv.password, function(status, message) {
-  if(status) {
-    console.log("User created successfully!");
-  } else {
-    console.log("Unable to create user. Reason given was: " + message.message);
-  }
-});
+const accounts = openUserDb(fileURLToPath(new URL('../db/db.sqlite3', import.meta.url)));
+if (await accounts.create(user, password)) {
+  console.log('User created successfully!');
+} else {
+  console.error('Unable to create user. User account already exists');
+  process.exitCode = 1;
+}

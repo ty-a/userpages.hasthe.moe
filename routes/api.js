@@ -1,125 +1,61 @@
-var express = require('express');
-var router = express.Router();
-var users = require('../config/users.json');
-var config = require('../config/config.json');
-var tymw = require('tynodemw');
+import { Router } from 'express';
+import { isApiKey } from '../includes/auth.js';
+import { parseWikiUrl } from '../includes/wiki.js';
 
-tymw.setUserInfo(config.username, config.password);
+export default function apiRouter({ config, templates, createPage }) {
+  const router = Router();
 
-let urlRegex = /(https?:\/\/[\w\d-]*\.(fandom\.com|wikia\.org|gamepedia\.com))\/(.*\/|)(f|index|wiki)/;
-
-/* GET home page. */
-router.get('/', function(req, res, next) {
-  res.json({"status": false, "reason":"must be POST'd"});
-});
-
-router.post('/create', function(req, res, next) {
-
-  if(typeof req.body.user == 'undefined' || typeof req.body.url == 'undefined'
-    || typeof req.body.apikey == 'undefined') {
-    res.status(400);
-    res.json({status: false, reason:"missing parameter(s)"});
-    return;
-  }
-
-  if(typeof users[req.body.user] == 'undefined') {
-    res.status(200);
-    res.json({status:false, reason: "not a followed user"});
-    return;
-  }
-
-  if(!req.body.url.includes(".fandom.com") && !req.body.url.includes(".wikia.org") && !req.body.url.includes(".gamepedia.com")) {
-    res.status(400);
-    res.json({status: false, reason: "invalid URL"});
-    return;
-  }
-
-  if(req.body.apikey != config['apikey']) {
-    res.status(403);
-    res.json({status:false, reason: "invalid api key"});
-    return;
-  }
-
-  // ensure url is the base url
-  var matches = urlRegex.exec(req.body.url);
-  // 0 is
-  // [
-  // 0 'https://riverdale.fandom.com/fr/f',
-  // 1 'https://riverdale.fandom.com',
-  // 2 'fandom.com',
-  // 3 'fr/',
-  // 4 'f',
-
-  var url = matches[1] + "/" + matches[3];
-  var lang;
-  if(matches[3] == "") {
-    lang = "en";
-  } else {
-    lang = matches[3].replace("\/", "");
-  }
-
-  // Gamepedia is considered a language by the bot, currently don't support different languages
-  if(url.includes(".gamepedia.com")) {
-    lang = "Gamepedia";
-  }
-
-  tymw.logIn(force=false, skip=true).then(function(resp) {
-    tymw.setApiLink(url + "api.php");
-
-    tymw.getPageContent("User:" + req.body.user).then(function(resp) {
-      if(resp != "") {
-        res.json({status:false, reason: "userpage already exists"});
-        return;
-      }
-      var content;
-      if(users[req.body.user].hasOwnProperty(lang)) {
-        // we have a template in the wiki's language
-        content = users[req.body.user][lang];
-      } else if(users[req.body.user].hasOwnProperty('en')) {
-        // backup language is english
-        content = users[req.body.user]['en'];
-
-        // Ensure we don't try to use Fandom templates on Gamepedia
-        if(lang == "Gamepedia") {
-          res.json({status:false, reason:'Gamepedia Wiki, but no Gamepedia template.'});
-          return;
-        }
-
-      } else {
-        console.error('no english template for ' + req.body.user);
-        res.json({status:false, reason:'no English template fallback'});
-        return;
-      }
-      tymw.edit("User:" + req.body.user, content, "Creating userpage for " + req.body.user)
-        .then(function(resp) {
-          if(typeof resp.error == 'undefined') {
-            res.json({status:true, reason:"page created"});
-          } else {
-            res.json({status: false, reason:resp.error.code});
-          }
-
-        }).catch(function(err) {
-          // edit promise was rejected
-          console.log("1");
-          console.error(err);
-          res.json({status: false, reason: "[create] edit promise rejected"});
-          return;
-        })
-    }).catch(function(err) {
-      // get page content promise rejected
-      console.log("2");
-      console.error(err);
-      res.json({status: false, reason: "[create] get page contents promise rejected"});
-      return;
-    });
-  }).catch(function(err) {
-    // login promise rejected
-    console.log("[create] login promise rejected");
-    console.error(err);
-    res.json({status: false, reason: "[create] login promise rejected; check credentials"});
-    return;
+  router.get('/', (req, res) => {
+    res.json({ status: false, reason: "must be POST'd" });
   });
 
-});
+  router.post('/create', async (req, res) => {
+    const fail = (status, reason) => res.status(status).json({ status: false, reason });
+    const { user, url, apikey } = req.body ?? {};
 
-module.exports = router;
+    if ([user, url, apikey].some((value) => typeof value !== 'string')) {
+      return fail(400, 'missing parameter(s)');
+    }
+    if (!isApiKey(apikey, config)) {
+      return fail(403, 'invalid api key');
+    }
+
+    const userTemplates = templates.get(user);
+    if (!userTemplates) {
+      return fail(200, 'not a followed user');
+    }
+
+    const wiki = parseWikiUrl(url);
+    if (!wiki) {
+      return fail(400, 'invalid URL');
+    }
+
+    const { content, reason } = pickTemplate(userTemplates, wiki.language);
+    if (reason) {
+      return fail(200, reason);
+    }
+
+    res.json(await createPage({
+      api: wiki.api,
+      title: `User:${user}`,
+      content,
+      summary: `Creating userpage for ${user}`,
+    }));
+  });
+
+  return router;
+}
+
+function pickTemplate(userTemplates, language) {
+  if (Object.hasOwn(userTemplates, language)) {
+    return { content: userTemplates[language] };
+  }
+  // Fandom templates don't work on Gamepedia
+  if (language === 'Gamepedia') {
+    return { reason: 'Gamepedia Wiki, but no Gamepedia template.' };
+  }
+  if (Object.hasOwn(userTemplates, 'en')) {
+    return { content: userTemplates.en };
+  }
+  return { reason: 'no English template fallback' };
+}

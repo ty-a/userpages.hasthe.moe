@@ -1,55 +1,44 @@
-function addLanguage(lang) {
-// check inputs
-  // only allow letters and dashes, Gamepedia is also a legal value,
-  //    but matches in the regex
-  let re = /[\w-]{1,10}/;
-  if(!re.test(lang)) {
-    alert("invalid language code");
+const LANGUAGE = /^[\w-]{1,20}$/;
+
+const userpages = document.getElementById('userpages');
+const row = document.getElementById('language-row');
+const addForm = document.getElementById('addlanguage');
+const newLanguage = document.getElementById('newlang');
+
+function addLanguage(language) {
+  const added = row.content.cloneNode(true);
+  const label = added.querySelector('label');
+  const input = added.querySelector('input');
+  label.textContent = language;
+  label.htmlFor = `lang-${language}`;
+  input.id = `lang-${language}`;
+  input.name = language;
+  userpages.append(added);
+  input.focus();
+}
+
+addForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const language = newLanguage.value.trim();
+  const exists = document.getElementById(`lang-${language}`) !== null;
+
+  // "user" is the name of the username field
+  if (!LANGUAGE.test(language) || language === 'user') {
+    newLanguage.setCustomValidity('Invalid language code');
+  } else if (exists) {
+    newLanguage.setCustomValidity('This language was already added');
+  } else {
+    addLanguage(language);
+    newLanguage.value = '';
     return;
   }
+  newLanguage.reportValidity();
+});
 
-  // create elements
-  var holder = document.createElement('div');
-  holder.setAttribute('class', 'form-group')
-  holder.setAttribute('id', 'div-' + lang);
+newLanguage.addEventListener('input', () => newLanguage.setCustomValidity(''));
 
-  var label = document.createElement('label');
-  label.textContent = lang;
-  label.setAttribute('for', lang);
-
-  var inputgroup = document.createElement('div');
-  inputgroup.setAttribute('class', 'input-group');
-
-  var textbox = document.createElement('input');
-  textbox.setAttribute('type', 'text');
-  textbox.setAttribute('id', lang);
-  textbox.setAttribute('name', lang);
-  textbox.setAttribute('class', 'form-control');
-
-  var deletethis = document.createElement('button');
-  deletethis.setAttribute('type', 'button');
-  deletethis.setAttribute('class', 'btn btn-danger');
-  deletethis.setAttribute('onClick', 'deleteLanguage(\'' + lang + '\');');
-  deletethis.textContent = 'Delete';
-
-  // add them to form
-  var form = document.getElementById('userpages');
-
-  inputgroup.appendChild(textbox);
-  inputgroup.appendChild(deletethis);
-
-  holder.appendChild(label);
-  holder.appendChild(inputgroup);
-
-  form.appendChild(holder);
-
-  // clean up
-  document.getElementById('newlang').value = "";
-}
-
-function deleteLanguage(lang) {
-  var divToRemove = document.getElementById('div-' + lang);
-  divToRemove.remove();
-
-
-}
+userpages.addEventListener('click', (event) => {
+  if (event.target.matches('.delete-language')) {
+    event.target.closest('.language').remove();
+  }
+});

@@ -1,19 +1,13 @@
 extends layout
 
 block content
+  form(method='post')
+    div(class='mb-3')
+      label(class='form-label', for='username') Username
+      input(class='form-control', type='text', id='username', name='username', autocomplete='username', required)
 
-  div(class='form-group')
-    form(method='post')
+    div(class='mb-3')
+      label(class='form-label', for='password') Password
+      input(class='form-control', type='password', id='password', name='password', autocomplete='current-password', required)
 
-      fieldset
-        legend Login
-
-        div(class='form-group')
-          label(for='username') Username
-          input(class='form-control', required, type='text', name='username')
-
-          div(class='form-group')
-            label(for='password') Password
-            input(class='form-control', type='password', name='password', required)
-
-        button(type='submit', class='btn btn-primary') Login
+    button(type='submit', class='btn btn-primary') Login

@@ -1,90 +1,72 @@
-const fs = require('fs');
+import { Router } from 'express';
+import { requireLogin } from '../includes/auth.js';
 
-var express = require('express');
-var router = express.Router();
-var config = require('../config/users.json');
+const LANGUAGE = /^[\w-]{1,20}$/;
 
-/* GET home page. */
-router.get('/', function(req, res, next) {
-  if(!req.isAuthenticated()) {
-    res.flash('danger', 'Please login before editing userpages.');
-    res.redirect('/');
-    return;
-  }
+export default function editRouter({ templates }) {
+  const router = Router();
+  router.use(requireLogin('Please login before editing userpages.'));
 
-  if(typeof req.query.user != "undefined") {
-      // we have user defined, redirect to correct page
-      res.redirect('/edit/' + req.query.user);
-      return;
-  }
-  res.render('edit_blank', { title: 'Edit userpages' });
-});
+  router.get('/', (req, res) => {
+    const { user } = req.query;
+    if (typeof user === 'string' && user !== '') {
+      return res.redirect(`/edit/${encodeURIComponent(user)}`);
+    }
+    res.render('edit_blank', { title: 'Edit userpages' });
+  });
 
-router.get('/:user/', function(req, res, next) {
-  if(!req.isAuthenticated()) {
-    res.flash('danger', 'Please login before editing userpages.');
-    res.redirect('/');
-    return;
-  }
+  router.get('/:user', (req, res) => {
+    const username = req.params.user;
+    const pages = templates.get(username);
+    if (!pages) {
+      req.flash('primary', 'Creating new user');
+    }
+    renderForm(res, username, pages);
+  });
 
-  if(typeof config[req.params.user] == 'undefined') {
-    var pages = {};
-    res.locals.noPages = true
-    res.flash('primary', 'Creating new user');
-  }
-
-  res.render('edit', { title: 'Edit userpages', user: req.params.user, pages: config[req.params.user] });
-
-});
-
-router.post('/:user', function(req, res, next) {
-  if(!req.isAuthenticated()) {
-    res.flash('danger', 'Please login before editing userpages.');
-    res.redirect('/');
-    return;
-  }
-  var newUser = {};
-  newData = {};
-  for(lang in req.body) {
-    if(lang == "user")
-      continue;
-
-    var holder = req.body[lang];
-    if(lang.toLowerCase() == "gamepedia") {
-      lang = "Gamepedia"; // ensure we have consistent casing
+  router.post('/:user', async (req, res) => {
+    // The form can be saved under another name
+    const { user: username = req.params.user, ...fields } = req.body ?? {};
+    const { pages, error } = readPages(username, fields);
+    if (error) {
+      req.flash('danger', error);
+      return renderForm(res.status(400), String(username), pages);
     }
 
-    newData[lang] = holder;
-  }
-  console.log(newData);
-  console.log(Object.keys(newData).length);
-
-  var didDelete = false;
-
-  if(Object.keys(newData).length == 0) {
-    // no fields were provided, so delete it from config
-    delete config[req.body.user];
-    didDelete = true;
-
-  }
-  config[req.body.user] = newData;
-
-  fs.writeFile('./config/users.json', JSON.stringify(config, null, 5), {flag:'w+'}, (err) => {
-    if(err) {
+    try {
+      await templates.set(username, pages);
+    } catch (err) {
       console.error(err);
       req.flash('danger', 'Unable to write new config file. Please contact @tya.');
-      res.render('edit', { title: 'Edit userpages', user: req.params.user, pages: config[req.params.user] });
-      return;
-    }
-    if(didDelete) {
-      req.flash('success', 'Deleted userpage templates for ' + req.params.user);
-    } else {
-      req.flash('success', 'Updated userpage templates for ' + req.params.user);
+      return renderForm(res.status(500), username, pages);
     }
 
+    const action = Object.keys(pages).length === 0 ? 'Deleted' : 'Updated';
+    req.flash('success', `${action} userpage templates for ${username}`);
     res.redirect('/');
   });
 
-})
+  return router;
+}
 
-module.exports = router;
+function renderForm(res, username, pages = {}) {
+  res.render('edit', { title: 'Edit userpages', username, pages });
+}
+
+function readPages(username, fields) {
+  const pages = Object.fromEntries(Object.entries(fields).map(([language, template]) => [
+    // ensure we have consistent casing
+    language.toLowerCase() === 'gamepedia' ? 'Gamepedia' : language,
+    template,
+  ]));
+
+  let error;
+  if (typeof username !== 'string' || username.trim() === '') {
+    error = 'Please enter a username.';
+  } else if (Object.keys(pages).some((language) => !LANGUAGE.test(language))) {
+    error = 'Language codes can only have letters, numbers and dashes.';
+  } else if (Object.values(pages).some((page) => typeof page !== 'string' || page.trim() === '')) {
+    error = 'Please fill in every userpage, or delete the ones you do not need.';
+  }
+  return { pages, error };
+}

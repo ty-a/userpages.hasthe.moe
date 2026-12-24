@@ -2,14 +2,13 @@ extends layout
 
 block content
   p
-    | This page allows you to lookup a user's userpage templates. If you don't know who you're wanting to edit, check out
-    a(href="/users")  the users table 
-    | to view a table of all userpages I make userpages is currently making.
+    | This page allows you to lookup a user's userpage templates. If you don't know who you're wanting to edit, check out 
+    a(href='/users') the users table
+    |  to view a table of all userpages I make userpages is currently making.
 
-  form(action="/edit" method="GET" )
-    div(class="form-group")
-      label(for="user") Username
-      input(type="text" class="form-control" id="user" name="user")
+  form(action='/edit', method='get')
+    div(class='mb-3')
+      label(class='form-label', for='user') Username
+      input(type='text', class='form-control', id='user', name='user', required)
 
-    div(class="btn-group float-center")
-      input(type="submit" class="btn btn-primary")
+    button(type='submit', class='btn btn-primary') Submit

@@ -1,27 +1,31 @@
 {
-  "name": "express",
+  "name": "userpages.hasthe.moe",
   "version": "0.0.0",
   "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
-    "start": "node ./bin/www"
+    "start": "node ./bin/www",
+    "devstart": "node --watch ./bin/www",
+    "test": "node --test"
   },
   "dependencies": {
-    "bcryptjs": "^2.4.3",
-    "connect-flash": "^0.1.1",
-    "connect-sqlite3": "^0.9.13",
-    "cookie-parser": "^1.4.6",
-    "debug": "~2.6.9",
-    "express": "~4.16.1",
-    "express-session": "^1.17.3",
-    "flash": "^1.1.0",
-    "http-errors": "~1.6.3",
-    "morgan": "~1.9.1",
-    "node-sass": "^4.14.1",
-    "passport": "^0.6.0",
+    "bcryptjs": "^3.0.3",
+    "better-sqlite3": "^13.2.0",
+    "bootstrap": "^5.3.9",
+    "express": "^5.3.0",
+    "express-session": "^1.19.0",
+    "helmet": "^9.0.0",
+    "http-errors": "^2.0.1",
+    "morgan": "^1.12.1",
+    "passport": "^0.7.0",
     "passport-local": "^1.0.0",
-    "pug": "^3.0.1",
-    "sqlite3": "^4.2.0",
-    "tynodemw": "github:ty-a/tynodemw",
-    "yargs": "^15.4.1"
+    "pug": "^3.0.4",
+    "tynodemw": "github:ty-a/tynodemw"
+  },
+  "allowScripts": {
+    "better-sqlite3": false
   }
 }

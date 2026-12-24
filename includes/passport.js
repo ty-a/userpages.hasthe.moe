@@ -1,27 +1,25 @@
-var LocalStrategy = require('passport-local').Strategy;
-module.exports = function(passport, dbFunctions) {
-  passport.use('local-login', new LocalStrategy({
-      session: true,
-      passReqToCallback: true
-    },
-    function(req, username, password, done) {
-      dbFunctions.loginUser(req, username, password, done);
+import { Strategy as LocalStrategy } from 'passport-local';
+
+export default function configurePassport(passport, accounts) {
+  passport.use('local-login', new LocalStrategy(async (username, password, done) => {
+    try {
+      const user = await accounts.login(username, password);
+      if (!user) {
+        return done(null, false, { message: 'Invalid username or password' });
+      }
+      return done(null, user);
+    } catch (err) {
+      return done(err);
     }
-  ));
+  }));
 
-  passport.serializeUser(function(user, done) {
-    return done(null, user.userId);
-  });
+  passport.serializeUser((user, done) => done(null, user.userId));
 
-  passport.deserializeUser(function(userId, done) {
-    dbFunctions.getUserFromId(userId, done);
-  });
-
-  passport.isLoggedIn = function(req, res, next) {
-    if(req.isAuthenticated()) {
-      return next();
+  passport.deserializeUser((userId, done) => {
+    try {
+      done(null, accounts.getById(userId) ?? false);
+    } catch (err) {
+      done(err);
     }
-
-    res.redirect('/login');
-  };
+  });
 }

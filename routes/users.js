@@ -1,15 +1,12 @@
-var express = require('express');
-var router = express.Router();
-var users = require('../config/users.json');
+import { Router } from 'express';
+import { requireLogin } from '../includes/auth.js';
 
-/* GET users listing. */
-router.get('/', function(req, res, next) {
-  if(!req.isAuthenticated()) {
-    res.flash('danger', 'Please login.');
-    res.redirect('/');
-    return;
-  }
-  res.render('users', { title: 'Userpages', data: users });
-});
+export default function usersRouter({ templates }) {
+  const router = Router();
 
-module.exports = router;
+  router.get('/', requireLogin('Please login.'), (req, res) => {
+    res.render('users', { title: 'Userpages', users: templates.all() });
+  });
+
+  return router;
+}

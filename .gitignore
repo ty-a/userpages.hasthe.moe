@@ -105,6 +105,7 @@ dist
 
 # config 
 config/*.json
+config/*.json.tmp
 
 # database files 
 db/*.db
